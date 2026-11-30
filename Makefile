@@ -96,7 +96,20 @@ db-parar:
 # --reload recoge los cambios de app/ sin reiniciar a mano. Va acotado con
 # --reload-dir: sin acotar, el vigilante mira 2300 ficheros y 2241 estan dentro
 # de .venv, que no cambia nunca.
+#
+# Antes de arrancar se comprueba que la base de datos responde: sin ella, el
+# servicio cae al arrancar con un traceback de psycopg que no dice que hacer.
 up:
+	@docker info >/dev/null 2>&1 || { \
+	  echo "ERROR: Docker no responde, y la base de datos vive en un contenedor."; \
+	  echo "       Arranca Docker Desktop (o el servicio de Docker en Linux),"; \
+	  echo "       luego 'make db' y repite 'make up'."; \
+	  exit 1; }
+	@if [ "$$(docker inspect -f '{{.State.Health.Status}}' $(CONTENEDOR_DB) 2>/dev/null)" != "healthy" ]; then \
+	  echo "ERROR: la base de datos ($(CONTENEDOR_DB)) no esta levantada o aun no esta lista."; \
+	  echo "       Levantala con 'make db' y repite 'make up'."; \
+	  exit 1; \
+	fi
 	$(VENV)/python -m uvicorn app.main:app --port 8402 --reload --reload-dir app
 
 contrato:
